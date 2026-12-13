@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
- const CALC_HASH='25715f0d649f750c59c6c1766cbe8a0228a11578e78724122d5c08e815c6203e', REF_HASH='d9dfffc623652bc03e3212c278c40549145234c33d95173e18d9c91cbe9f39e2', VERSION='approved-20261009-622952a27038', BTU_HASH='ce3e9188b6921d44c4296461bbdf74f48f876546dc6f8638ff183befebb5ed2f';
+ const CALC_HASH='09de5af65bfa75c6af7b8a4395266672b17af0a8cb43f1a05650b31912ad0916', REF_HASH='3fa66f40be1ed5253d7460f5bec16a120dc9fef979cc144f3b71f98339be396c', VERSION='approved-20261009-622952a27038', BTU_HASH='d81cd43bde53233822b697533e04a461fddafd9e24f8023e91fe839f73a8a091', RECORD_HASH='112f41200df7ad71ead6287d3b0c00567e2499ec3f32f6664e3a3aee8a6640ad';
  let registration, verified=false, reloading=false, checkingUpdate=false, lastUpdateCheck=0;
  const $=id=>document.getElementById(id), tools=$('tools');
  const digest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
@@ -20,8 +20,10 @@
  async function start(){
   block('Checking calculator and reference integrity…');connection();
   try{
-   const [bytes,refs,btuBytes]=await Promise.all([asset('calculator.js',CALC_HASH),asset('reference.json',REF_HASH),asset('btu-runtime.js',BTU_HASH)]);
+   const [bytes,refs,btuBytes,recordBytes]=await Promise.all([asset('calculator.js',CALC_HASH),asset('reference.json',REF_HASH),asset('btu-runtime.js',BTU_HASH),asset('record-summary.js',RECORD_HASH)]);
    const reference=JSON.parse(new TextDecoder().decode(refs));if(reference.version!==VERSION||reference.calculationSHA256!==CALC_HASH)throw Error('Reference version mismatch');
+   const recordScript=document.createElement('script'),recordURL=URL.createObjectURL(new Blob([recordBytes],{type:'application/javascript'}));recordScript.src=recordURL;
+   try{await new Promise((resolve,reject)=>{recordScript.onload=()=>typeof window.StagRecordSummary?.open==='function'?resolve():reject(Error('Result review could not start'));recordScript.onerror=()=>reject(Error('Result review could not start'));document.head.appendChild(recordScript);});}finally{URL.revokeObjectURL(recordURL);}
    const script=document.createElement('script'),url=URL.createObjectURL(new Blob([bytes],{type:'application/javascript'}));script.src=url;
    await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Calculator could not start'));document.head.appendChild(script);});URL.revokeObjectURL(url);
    // Execute exactly the hashed bytes; a load event alone does not prove a successful mount.
@@ -73,6 +75,6 @@
  window.addEventListener('online',()=>{connection();readiness();checkForUpdates(false);});window.addEventListener('offline',()=>{connection();readiness();});
  window.addEventListener('pageshow',()=>{if(verified){verifyLoaded();checkForUpdates(false);}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&verified){verifyLoaded();checkForUpdates(false);}});
- async function verifyLoaded(){try{await Promise.all([asset('calculator.js',CALC_HASH),asset('reference.json',REF_HASH),asset('btu-runtime.js',BTU_HASH)]);await readiness();}catch(e){block(e.message+' — reconnect and repair.');}}
+ async function verifyLoaded(){try{await Promise.all([asset('calculator.js',CALC_HASH),asset('reference.json',REF_HASH),asset('btu-runtime.js',BTU_HASH),asset('record-summary.js',RECORD_HASH)]);await readiness();}catch(e){block(e.message+' — reconnect and repair.');}}
  start();
 })();
